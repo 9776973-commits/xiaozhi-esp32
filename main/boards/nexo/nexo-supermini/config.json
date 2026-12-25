@@ -1,5 +1,5 @@
 {
-    "manufacturer": "nexo",
+    "manufacturer":  "nexo",
     "type": "nexo-supermini",
     "target": "esp32s3",
     "builds": [
