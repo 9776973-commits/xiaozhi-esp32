@@ -5,7 +5,11 @@
     "builds": [
         {
             "name": "nexo-supermini",
-            "sdkconfig_append": []
+            "sdkconfig_append": [
+                "CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y",
+                "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"partitions/v2/4m.csv\"",
+                "CONFIG_WAKE_WORD_DISABLED=y"
+            ]
         }
     ]
 }
