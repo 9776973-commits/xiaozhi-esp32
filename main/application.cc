@@ -373,6 +373,13 @@ void Application::HandleNetworkConnectedEvent() {
 }
 
 void Application::HandleNetworkDisconnectedEvent() {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+    nexo_online_session_.store(false);
+    nexo_online_grant_.store(false);
+    while (audio_service_.PopPacketFromSendQueue()) {
+        // Discard queued microphone audio after consent is revoked.
+    }
+#endif
     // Close current conversation when network disconnected
     auto state = GetDeviceState();
     if (state == kDeviceStateNotifying) {
@@ -979,6 +986,13 @@ void Application::ContinueOpenAudioChannel(ListeningMode mode) {
 
     if (!protocol_->IsAudioChannelOpened()) {
         if (!protocol_->OpenAudioChannel()) {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+            nexo_online_session_.store(false);
+            nexo_online_grant_.store(false);
+            while (audio_service_.PopPacketFromSendQueue()) {
+                // Discard queued microphone audio after consent is revoked.
+            }
+#endif
             // Return to idle so the device is not stuck in the connecting
             // state (not every failure path reports a network error)
             SetDeviceState(kDeviceStateIdle);
