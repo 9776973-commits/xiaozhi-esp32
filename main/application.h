@@ -104,6 +104,7 @@ public:
      * Sends MAIN_EVENT_START_LISTENING to be handled in Run()
      */
     void StartListening();
+    void AuthorizeOnlineSession();
 
     /**
      * Stop listening (event-based, thread-safe)
@@ -130,6 +131,8 @@ public:
     void ResetProtocol();
 
 private:
+    std::atomic<bool> nexo_online_grant_{false};
+    std::atomic<bool> nexo_online_session_{false};
     Application();
     ~Application();
 

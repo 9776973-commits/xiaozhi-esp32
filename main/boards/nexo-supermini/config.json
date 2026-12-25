@@ -1,0 +1,11 @@
+{
+    "manufacturer": "nexo",
+    "type": "nexo-supermini",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "nexo-supermini",
+            "sdkconfig_append": []
+        }
+    ]
+}

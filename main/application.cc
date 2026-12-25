@@ -287,6 +287,12 @@ void Application::Run() {
         }
 
         if (bits & MAIN_EVENT_SEND_AUDIO) {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+            if (!nexo_online_session_.load()) {
+                while (audio_service_.PopPacketFromSendQueue())
+                    ;
+            } else
+#endif
             while (auto packet = audio_service_.PopPacketFromSendQueue()) {
                 if (protocol_ && !protocol_->SendAudio(std::move(packet))) {
                     // Drop the remaining packets. Leaving them in the queue would
@@ -923,6 +929,10 @@ void Application::HandleToggleChatEvent() {
     }
 
     if (state == kDeviceStateIdle) {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+        ESP_LOGI(TAG, "NEXO: ToggleChat cannot authorize online access");
+        return;
+#endif
         ListeningMode mode = GetDefaultListeningMode();
         if (!protocol_->IsAudioChannelOpened()) {
             SetDeviceState(kDeviceStateConnecting);
@@ -938,7 +948,26 @@ void Application::HandleToggleChatEvent() {
     }
 }
 
+void Application::AuthorizeOnlineSession() {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+    if (GetDeviceState() != kDeviceStateIdle ||
+        nexo_online_session_.load()) {
+        ESP_LOGW(TAG, "NEXO: consent ignored - device is busy");
+        return;
+    }
+    nexo_online_grant_.store(true);
+    xEventGroupSetBits(event_group_, MAIN_EVENT_START_LISTENING);
+#endif
+}
+
 void Application::ContinueOpenAudioChannel(ListeningMode mode) {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+    if (!nexo_online_session_.load()) {
+        ESP_LOGW(TAG, "NEXO: blocked deferred connection without consent");
+        SetDeviceState(kDeviceStateIdle);
+        return;
+    }
+#endif
     // Check state again in case it was changed during scheduling
     if (GetDeviceState() != kDeviceStateConnecting) {
         return;
@@ -982,6 +1011,15 @@ void Application::HandleStartListeningEvent() {
     }
 
     if (state == kDeviceStateIdle) {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+        if (!nexo_online_session_.load()) {
+            if (!nexo_online_grant_.exchange(false)) {
+                ESP_LOGI(TAG, "NEXO: online session denied - no user consent");
+                return;
+            }
+            nexo_online_session_.store(true);
+        }
+#endif
         if (!protocol_->IsAudioChannelOpened()) {
             SetDeviceState(kDeviceStateConnecting);
             // Schedule to let the state change be processed first (UI update)
@@ -1119,6 +1157,11 @@ void Application::OnAudioTestingTick(uint32_t session) {
 }
 
 void Application::HandleWakeWordDetectedEvent() {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+    ESP_LOGI(TAG, "NEXO: automatic wake word disabled");
+    return;
+#endif
+
     if (!protocol_) {
         return;
     }
@@ -1156,6 +1199,11 @@ void Application::HandleWakeWordDetectedEvent() {
 }
 
 void Application::BeginWakeWordInvoke(const std::string& wake_word) {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+    ESP_LOGI(TAG, "NEXO: wake-word invocation blocked");
+    return;
+#endif
+
     // Must run in the main task with the device in idle state
     audio_service_.EncodeWakeWord();
 
@@ -1231,6 +1279,11 @@ void Application::HandleStateChangedEvent() {
     switch (new_state) {
         case kDeviceStateUnknown:
         case kDeviceStateIdle:
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+            nexo_online_session_.store(false);
+            nexo_online_grant_.store(false);
+            audio_service_.EnableWakeWordDetection(false);
+#endif
             // Keep a just-raised network error visible. SetDeviceState(idle)
             // queues STATE_CHANGED after Alert(), and the idle handler would
             // otherwise wipe the status, emotion, and chat message.
@@ -1241,7 +1294,9 @@ void Application::HandleStateChangedEvent() {
                     "neutral");  // Then set emotion (wechat mode checks child count)
             }
             audio_service_.EnableVoiceProcessing(false);
+#if !CONFIG_BOARD_TYPE_NEXO_SUPERMINI
             audio_service_.EnableWakeWordDetection(true);
+#endif
             break;
         case kDeviceStateConnecting:
             display->SetStatus(Lang::Strings::CONNECTING);
@@ -1273,7 +1328,11 @@ void Application::HandleStateChangedEvent() {
         case kDeviceStateNotifying:
             display->SetStatus(Lang::Strings::SPEAKING);
             audio_service_.EnableVoiceProcessing(false);
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+            audio_service_.EnableWakeWordDetection(false);
+#else
             audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
+#endif
             break;
         case kDeviceStateWifiConfiguring:
             audio_service_.EnableVoiceProcessing(false);
@@ -1366,6 +1425,12 @@ void Application::HideStartupWakeWordHint() {
 }
 
 void Application::StartListeningAudio() {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+    if (!nexo_online_session_.load()) {
+        ESP_LOGW(TAG, "NEXO: blocked microphone session without consent");
+        return;
+    }
+#endif
     // Runs in the main loop, either directly from HandleStateChangedEvent or
     // deferred via MAIN_EVENT_PLAYBACK_DRAINED once the playback queue drains.
     if (!protocol_ || GetDeviceState() != kDeviceStateListening) {
@@ -1386,6 +1451,10 @@ void Application::StartListeningAudio() {
 }
 
 void Application::ConfigureWakeWordForListening() {
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+    audio_service_.EnableWakeWordDetection(false);
+    return;
+#endif
 #ifdef CONFIG_WAKE_WORD_DETECTION_IN_LISTENING
     // Enable wake word detection in listening mode (configured via Kconfig)
     audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
@@ -1404,7 +1473,11 @@ void Application::StartNotification(std::string audio_url, std::vector<NotifySub
     auto& board = Board::GetInstance();
     board.SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
     audio_service_.EnableVoiceProcessing(false);
+#if CONFIG_BOARD_TYPE_NEXO_SUPERMINI
+    audio_service_.EnableWakeWordDetection(false);
+#else
     audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
+#endif
     audio_service_.ReleaseWakeWordResources();
     while (audio_service_.PopPacketFromSendQueue()) {
         // Discard microphone audio left over from a previous conversation.

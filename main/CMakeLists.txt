@@ -5,6 +5,7 @@ set(SOURCES "audio/audio_codec.cc"
             "audio/demuxer/ogg_demuxer.cc"
             "notify/notify_player.cc"
             "audio/codecs/no_audio_codec.cc"
+            "audio/codecs/nexo_mic_only_codec.cc"
             "audio/codecs/box_audio_codec.cc"
             "audio/codecs/es8311_audio_codec.cc"
             "audio/codecs/es8374_audio_codec.cc"
@@ -793,6 +794,10 @@ elseif(CONFIG_BOARD_TYPE_XINGZHI_CUBE_0_85TFT_ML307)
     set(DEFAULT_EMOJI_COLLECTION noto-color-emoji_32)
 elseif(CONFIG_BOARD_TYPE_XINGZHI_CUBE_0_96OLED_WIFI)
     set(BOARD_DIR "nologo/xingzhi-cube-0.96oled-wifi")
+    set(BUILTIN_TEXT_FONT font_noto_sans_basic_14_1)
+    set(BUILTIN_ICON_FONT font_material_symbols_14_1)
+elseif(CONFIG_BOARD_TYPE_NEXO_SUPERMINI)
+    set(BOARD_DIR "nexo-supermini")
     set(BUILTIN_TEXT_FONT font_noto_sans_basic_14_1)
     set(BUILTIN_ICON_FONT font_material_symbols_14_1)
 elseif(CONFIG_BOARD_TYPE_XINGZHI_CUBE_0_96OLED_ML307)
